@@ -133,8 +133,8 @@ p{margin:0 0 10px}
  .summary tr{display:block;padding:9px 0;border-bottom:1px solid var(--line)}
  .summary th,.summary td{display:inline;border:0;padding:0}
  .summary .nm{display:block;font-weight:600;margin-bottom:3px}
- .summary td.num{text-align:left;font-size:13.5px;margin-right:12px;white-space:nowrap}
- .summary td.num::before{content:attr(data-l) " "}
+ .summary .num{text-align:left;font-size:13.5px;margin-right:12px;white-space:nowrap}
+ .summary .num::before{content:attr(data-l) " "}
  .summary tr.tot .nm{color:var(--green)}
 }
 </style>
@@ -364,7 +364,7 @@ window.gradeLocal = function (payload) {
         <p class="small">Jawaban tersimpan di perangkat ini selama ujian. Jangan menutup tab sebelum selesai.</p>
         <div class="actions"><button class="btn" id="go">Mulai subtes 1</button></div>
       </div>
-      <p class="small" id="buildLine">Versi halaman: 23 Des 2026, 08.57 WIB</p>`;
+      <p class="small" id="buildLine">Versi halaman: 23 Des 2026, 12.18 WIB</p>`;
     document.getElementById("go").onclick = () => { S.started = true; save(); renderSubtestIntro(); };
   }
 
@@ -543,7 +543,7 @@ window.gradeLocal = function (payload) {
         <div class="notice"><b>Catatan.</b> ${esc((r.irt && r.irt.label) || "")}</div>
         <div class="actions"><button class="btn" id="done">Tutup</button></div>
       </div>
-      <p class="small" id="buildLine">Versi halaman: 23 Des 2026, 08.57 WIB</p>`;
+      <p class="small" id="buildLine">Versi halaman: 23 Des 2026, 12.18 WIB</p>`;
     document.getElementById("done").onclick = () => { try { localStorage.removeItem(KEY); } catch(e){} location.reload(); };
   }
 
