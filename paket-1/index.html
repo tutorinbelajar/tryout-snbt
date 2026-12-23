@@ -75,10 +75,8 @@ p{margin:0 0 10px}
 .grid button{font:inherit;font-size:14px;height:40px;border-radius:8px;border:1px solid var(--line);
   background:#fff;cursor:pointer}
 .grid button.done{background:var(--green-soft);border-color:var(--accent)}
-.grid button.flag{background:var(--amber-soft);border-color:#fcd34d}
+.grid button.miss{background:#fdeaea;border-color:#e9a8a8;color:#8a1c1c;font-weight:600}
 .grid button.cur{outline:2px solid var(--green);outline-offset:1px}
-.grid button.done.flag{background:var(--amber-soft)}
-.grid button.miss{border-style:dashed;border-color:#c7d6cc;color:#41544a}
 #gridBox{scroll-margin-top:86px}
 .ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
 .ghead h2{margin:0}
@@ -86,8 +84,12 @@ p{margin:0 0 10px}
 .glegend span{display:inline-flex;align-items:center;gap:6px}
 .glegend .sw{width:13px;height:13px;border-radius:3px;border:1px solid var(--line);display:inline-block}
 .sw.done{background:var(--green-soft);border-color:var(--accent)}
-.sw.miss{background:#fff;border-style:dashed;border-color:#c7d6cc}
-.sw.flag{background:var(--amber-soft);border-color:#fcd34d}
+.sw.miss{background:#fdeaea;border-color:#e9a8a8}
+.recap .grid button{cursor:default}
+.recap .grid button.jump{cursor:pointer;outline:1px dashed var(--green);outline-offset:1px}
+.recap h3{font-size:14.5px;margin:12px 0 2px}
+.recap h3 .rmeta{font-weight:400}
+.recap .rmeta{font-size:12.5px;color:var(--muted)}
 .gacts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .gacts .btn{padding:10px 14px;font-size:14px}
 .gfilter{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--muted)}
@@ -142,7 +144,6 @@ p{margin:0 0 10px}
     <button class="btn ghost" id="btnGrid" type="button">Daftar soal</button>
     <button class="btn ghost" id="btnPrev" type="button">Sebelumnya</button>
     <span class="grow"></span>
-    <button class="btn warn" id="btnFlag" type="button">Ragu-ragu</button>
     <button class="btn" id="btnNext" type="button">Berikutnya</button>
   </div>
 </div>
@@ -275,11 +276,11 @@ window.gradeLocal = function (payload) {
     si: 0,            // indeks subtes aktif
     qi: 0,            // indeks soal dalam subtes
     answers: {},      // id soal -> "A".."E"
-    flags: {},        // id soal -> true
     deadlines: {},    // id subtes -> timestamp selesai
     done: {},         // id subtes -> true (waktu habis / diselesaikan)
     started: false,
     finished: false,
+    review: false,    // layar rekap sebelum kirim
     token: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2))
   };
 
@@ -316,7 +317,7 @@ window.gradeLocal = function (payload) {
 
   // ---------- layar ----------
   function render(){
-    if (S.finished) return renderFinish();
+    if (S.finished || S.review) return renderFinish();
     if (!S.started) return renderStart();
     if (!S.deadlines[sub().id]) return renderSubtestIntro();
     renderQuestion();
@@ -398,7 +399,6 @@ window.gradeLocal = function (payload) {
     });
     document.getElementById("btnPrev").disabled = S.qi === 0;
     document.getElementById("btnNext").textContent = (S.qi === s.questions.length-1) ? "Selesai subtes" : "Berikutnya";
-    document.getElementById("btnFlag").textContent = S.flags[cur.id] ? "Hapus tanda" : "Ragu-ragu";
     buildGrid();
   }
 
@@ -407,7 +407,6 @@ window.gradeLocal = function (payload) {
   function gridPanel(s){
     if (!gridOpen) return "";
     const kosong = s.questions.filter(x => !S.answers[x.id]).length;
-    const ragu = s.questions.filter(x => S.flags[x.id]).length;
     return `
       <div id="gridBox" class="card">
         <div class="ghead">
@@ -415,9 +414,8 @@ window.gradeLocal = function (payload) {
           <button class="btn ghost" id="gridClose" type="button">Tutup</button>
         </div>
         <div class="glegend">
-          <span><i class="sw done"></i>Terjawab ${s.questions.length - kosong}</span>
-          <span><i class="sw miss"></i>Belum diisi ${kosong}</span>
-          <span><i class="sw flag"></i>Ragu-ragu ${ragu}</span>
+          <span><i class="sw done"></i>Sudah dijawab ${s.questions.length - kosong}</span>
+          <span><i class="sw miss"></i>Belum dijawab ${kosong}</span>
         </div>
         <div class="grid" id="grid"></div>
         <div class="gacts">
@@ -434,9 +432,9 @@ window.gradeLocal = function (payload) {
     const list = s.questions.map((x,i) => ({x,i}))
       .filter(o => !gridOnlyEmpty || !S.answers[o.x.id]);
     g.innerHTML = list.map(({x,i}) => {
-      const cls = [S.answers[x.id] ? "done" : "miss", S.flags[x.id] ? "flag" : "", i === S.qi ? "cur" : ""].join(" ");
+      const cls = [S.answers[x.id] ? "done" : "miss", i === S.qi ? "cur" : ""].join(" ");
       return `<button type="button" data-i="${i}" class="${cls}">${x.no}</button>`;
-    }).join("") || `<p class="gnote" style="grid-column:1/-1">Tidak ada nomor kosong di subtes ini.</p>`;
+    }).join("") || `<p class="gnote" style="grid-column:1/-1">Semua soal di subtes ini sudah dijawab.</p>`;
     g.querySelectorAll("button").forEach(b => b.onclick = () => {
       S.qi = +b.dataset.i; gridOpen = false; save(); renderQuestion(); window.scrollTo(0, 0);
     });
@@ -508,35 +506,77 @@ window.gradeLocal = function (payload) {
 
   function renderFinish(){
     footer.style.display = "none";
-    if (tick) clearInterval(tick);
-    elTimer.textContent = "00:00";
+    const last = EXAM.subtests[EXAM.subtests.length - 1];
+    const openLast = !S.done[last.id];
+    if (openLast){
+      paintTimer(S.deadlines[last.id] - Date.now());
+    } else {
+      if (tick) clearInterval(tick);
+      elTimer.textContent = "00:00";
+    }
     elSubName.firstChild.nodeValue = "Tryout SNBT";
     elSubStep.textContent = "Rekap pengerjaan";
     elBar.style.width = "100%";
+    const totalA = EXAM.subtests.reduce((n,s)=>n+answeredCount(s),0);
+    const totalQ = totalQuestions();
     const rows = EXAM.subtests.map(s => {
       const a = answeredCount(s);
-      return `<tr><td>${esc(s.name)}</td><td class="num">${s.questions.length}</td>
-              <td class="num">${a}</td><td class="num">${s.questions.length-a}</td></tr>`;
+      return `<tr><td class="nm">${esc(s.name)}</td><td class="num" data-l="Soal">${s.questions.length}</td>
+              <td class="num" data-l="Dijawab">${a}</td><td class="num" data-l="Belum">${s.questions.length-a}</td></tr>`;
     }).join("");
-    const totalA = EXAM.subtests.reduce((n,s)=>n+answeredCount(s),0);
+    const blocks = EXAM.subtests.map((s, si) => {
+      const kosong = s.questions.length - answeredCount(s);
+      const jumpable = si === EXAM.subtests.length - 1 && openLast;
+      if (!kosong){
+        return `<h3>${esc(s.name)} <span class="rmeta">semua ${s.questions.length} soal terjawab</span></h3>`;
+      }
+      const nums = s.questions.map((x, i) =>
+        `<button type="button" class="${S.answers[x.id] ? "done" : "miss"}${jumpable ? " jump" : ""}"`
+        + `${jumpable ? ` data-i="${i}"` : ""}${jumpable ? "" : " disabled"}>${x.no}</button>`).join("");
+      return `<h3>${esc(s.name)} <span class="rmeta">${kosong} belum dijawab</span></h3>
+              <div class="grid">${nums}</div>`;
+    }).join("");
     app.innerHTML = `
-      <h1>Ujian selesai</h1>
-      <p class="lead">Semua subtes sudah ditutup. Periksa rekap di bawah, lalu kirim jawabanmu.</p>
+      <h1>Rekap sebelum dikirim</h1>
+      <p class="lead">${totalQ - totalA > 0
+        ? `Masih ada <b>${totalQ - totalA}</b> soal belum dijawab. Nomor yang merah adalah yang masih kosong.`
+        : "Semua soal sudah dijawab."}</p>
+      <div class="card recap">
+        <h2>Nomor soal semua subtes</h2>
+        <div class="glegend">
+          <span><i class="sw done"></i>Sudah dijawab ${totalA}</span>
+          <span><i class="sw miss"></i>Belum dijawab ${totalQ - totalA}</span>
+        </div>
+        ${blocks}
+        ${openLast
+          ? `<p class="gnote">Subtes terakhir masih terbuka. Klik nomornya untuk memperbaiki, atau kembali ke subtes itu.</p>
+             <div class="actions"><button class="btn ghost" id="backLast" type="button">Kembali ke subtes terakhir</button></div>`
+          : `<p class="gnote">Semua subtes sudah ditutup, jadi nomor tidak bisa dibuka lagi.</p>`}
+      </div>
       <div class="card">
         <table class="summary">
-          <tr><th>Subtes</th><th style="text-align:right">Soal</th><th style="text-align:right">Terjawab</th><th style="text-align:right">Kosong</th></tr>
+          <tr><th>Subtes</th><th style="text-align:right">Soal</th><th style="text-align:right">Dijawab</th><th style="text-align:right">Belum</th></tr>
           ${rows}
-          <tr><th>Total</th><th class="num">${totalQuestions()}</th><th class="num">${totalA}</th><th class="num">${totalQuestions()-totalA}</th></tr>
+          <tr class="tot"><th class="nm">Total</th><th class="num" data-l="Soal">${totalQ}</th><th class="num" data-l="Dijawab">${totalA}</th><th class="num" data-l="Belum">${totalQ-totalA}</th></tr>
         </table>
         <div class="notice" id="sendNote">Nilai dihitung setelah jawaban dikirim.</div>
-        <div class="actions"><button class="btn" id="send">Kirim jawaban</button></div>
+        <div class="actions"><button class="btn" id="send" type="button">Kirim jawaban</button></div>
       </div>`;
     document.getElementById("send").onclick = send;
+    const back = document.getElementById("backLast");
+    if (back) back.onclick = () => { S.review = false; save(); renderQuestion(); window.scrollTo(0, 0); };
+    app.querySelectorAll(".grid button.jump").forEach(b => b.onclick = () => {
+      S.qi = +b.dataset.i; S.review = false; save(); renderQuestion(); window.scrollTo(0, 0);
+    });
   }
 
   // ---------- alur subtes ----------
   function endSubtest(auto){
     const s = sub();
+    if (!auto && S.si === EXAM.subtests.length - 1){
+      // subtes terakhir: tampilkan rekap dulu, subtes masih bisa dibuka lagi sampai jawaban dikirim
+      S.review = true; save(); renderFinish(); return;
+    }
     S.done[s.id] = true;
     S.deadlines[s.id] = Math.min(S.deadlines[s.id] || Date.now(), Date.now());
     save();
@@ -608,11 +648,6 @@ window.gradeLocal = function (payload) {
       ? `Masih ada ${kosong} soal kosong di ${s.name}. Setelah subtes ditutup, kamu tidak bisa kembali. Tutup subtes ini?`
       : `Tutup subtes ${s.name} dan lanjut? Kamu tidak bisa kembali ke subtes ini.`;
     if (confirm(pesan)) endSubtest(false);
-  };
-  document.getElementById("btnFlag").onclick = () => {
-    const id = q().id;
-    if (S.flags[id]) delete S.flags[id]; else S.flags[id] = true;
-    save(); renderQuestion();
   };
   document.getElementById("btnGrid").onclick = () => {
     gridOpen = !gridOpen;
