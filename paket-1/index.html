@@ -77,7 +77,17 @@ p{margin:0 0 10px}
 .grid button.done{background:var(--green-soft);border-color:var(--accent)}
 .grid button.miss{background:#fdeaea;border-color:#e9a8a8;color:#8a1c1c;font-weight:600}
 .grid button.cur{outline:2px solid var(--green);outline-offset:1px}
-#gridBox{scroll-margin-top:86px}
+#gridBox{scroll-margin-top:122px}
+.numstrip{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.numstrip-in{max-width:960px;margin:0 auto;padding:7px 16px;display:flex;align-items:center;gap:8px}
+.nsp{font-size:12.5px;border-radius:999px;padding:3px 9px;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.nsp b{font-variant-numeric:tabular-nums}
+.nsp.done{background:var(--green-soft);color:var(--green-dark);border:1px solid var(--accent)}
+.nsp.miss{background:#fdeaea;color:#8a1c1c;border:1px solid #e9a8a8}
+.nsbtn{margin-left:auto;font:inherit;font-size:13px;font-weight:600;color:var(--green);background:#fff;
+  border:1px solid var(--accent);border-radius:8px;padding:6px 12px;cursor:pointer}
+.nsbtn:hover{background:var(--green-soft)}
+#buildLine{font-size:12px;color:#8a9a91;margin-top:14px}
 .ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
 .ghead h2{margin:0}
 .glegend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-top:6px}
@@ -111,6 +121,8 @@ p{margin:0 0 10px}
 .small{font-size:13px;color:var(--muted)}
 @media(max-width:640px){
  .sub-name{display:none}
+ #gridBox{scroll-margin-top:112px}
+ .nsbtn{padding:6px 10px;font-size:12.5px}
  .wrap{padding-bottom:110px}
  .footer-in{padding:8px 8px;gap:5px}
  .footer-in .grow{display:none}
@@ -135,13 +147,20 @@ p{margin:0 0 10px}
     <span class="timer" id="timer" aria-live="polite">--:--</span>
   </div>
   <div class="progress"><i id="bar"></i></div>
+  <div class="numstrip" id="numstrip" style="display:none">
+    <div class="numstrip-in">
+      <span class="nsp done">Dijawab <b id="nsDone">0</b></span>
+      <span class="nsp miss">Kosong <b id="nsMiss">0</b></span>
+      <button class="nsbtn" id="nsOpen" type="button">Lihat nomor soal</button>
+    </div>
+  </div>
 </header>
 
 <div class="wrap" id="app"></div>
 
 <div class="footer-bar" id="footer" style="display:none">
   <div class="footer-in">
-    <button class="btn ghost" id="btnGrid" type="button">Daftar soal</button>
+    <button class="btn ghost" id="btnGrid" type="button">Nomor soal</button>
     <button class="btn ghost" id="btnPrev" type="button">Sebelumnya</button>
     <span class="grow"></span>
     <button class="btn" id="btnNext" type="button">Berikutnya</button>
@@ -325,6 +344,7 @@ window.gradeLocal = function (payload) {
 
   function renderStart(){
     footer.style.display = "none";
+    hideStrip();
     elTimer.textContent = "--:--";
     elSubName.firstChild.nodeValue = "Tryout SNBT";
     elSubStep.textContent = EXAM.subtests.length + " subtes · " + totalQuestions() + " soal";
@@ -343,12 +363,14 @@ window.gradeLocal = function (payload) {
         <p style="margin-top:12px">Total waktu ${fmtMinutes(totalMinutes())} menit tanpa jeda. Waktu tiap subtes berjalan sejak kamu menekan tombol mulai subtes itu.</p>
         <p class="small">Jawaban tersimpan di perangkat ini selama ujian. Jangan menutup tab sebelum selesai.</p>
         <div class="actions"><button class="btn" id="go">Mulai subtes 1</button></div>
-      </div>`;
+      </div>
+      <p class="small" id="buildLine">Versi halaman: 23 Des 2026, 08.57 WIB</p>`;
     document.getElementById("go").onclick = () => { S.started = true; save(); renderSubtestIntro(); };
   }
 
   function renderSubtestIntro(){
     footer.style.display = "none";
+    hideStrip();
     const s = sub();
     elSubName.firstChild.nodeValue = s.name;
     elSubStep.textContent = "Subtes " + (S.si+1) + " dari " + EXAM.subtests.length;
@@ -385,7 +407,6 @@ window.gradeLocal = function (payload) {
     app.innerHTML = `
       <div class="qhead">
         <span class="qno">Soal ${cur.no} <span class="qmeta">dari ${s.questions.length}</span></span>
-        <span class="qmeta">${answeredCount(s)} terjawab · ${s.questions.length - answeredCount(s)} kosong</span>
       </div>
       ${gridPanel(s)}
       ${cur.context && EXAM.contexts[cur.context] ? EXAM.contexts[cur.context] : ""}
@@ -399,7 +420,27 @@ window.gradeLocal = function (payload) {
     });
     document.getElementById("btnPrev").disabled = S.qi === 0;
     document.getElementById("btnNext").textContent = (S.qi === s.questions.length-1) ? "Selesai subtes" : "Berikutnya";
+    updateStrip(s);
     buildGrid();
+  }
+
+  // strip nomor yang selalu terlihat di bawah kepala halaman
+  function updateStrip(s){
+    const strip = document.getElementById("numstrip");
+    if (!strip) return;
+    strip.style.display = "block";
+    const a = answeredCount(s);
+    document.getElementById("nsDone").textContent = a;
+    document.getElementById("nsMiss").textContent = s.questions.length - a;
+  }
+  function hideStrip(){
+    const strip = document.getElementById("numstrip");
+    if (strip) strip.style.display = "none";
+  }
+  function toggleGrid(){
+    gridOpen = !gridOpen;
+    renderQuestion();
+    if (gridOpen) window.scrollTo(0, 0);
   }
 
   let gridOpen = false, gridOnlyEmpty = false;
@@ -461,6 +502,7 @@ window.gradeLocal = function (payload) {
 
   function renderResult(r){
     footer.style.display = "none";
+    hideStrip();
     if (tick) clearInterval(tick);
     elTimer.textContent = "00:00";
     elSubName.firstChild.nodeValue = "Tryout SNBT";
@@ -500,12 +542,14 @@ window.gradeLocal = function (payload) {
         <p class="small" style="margin-top:10px">Angka tiap subtes menunjukkan kekuatanmu di subtes itu. Nilai akhir tetap diambil dari gabungan seluruh soal.</p>
         <div class="notice"><b>Catatan.</b> ${esc((r.irt && r.irt.label) || "")}</div>
         <div class="actions"><button class="btn" id="done">Tutup</button></div>
-      </div>`;
+      </div>
+      <p class="small" id="buildLine">Versi halaman: 23 Des 2026, 08.57 WIB</p>`;
     document.getElementById("done").onclick = () => { try { localStorage.removeItem(KEY); } catch(e){} location.reload(); };
   }
 
   function renderFinish(){
     footer.style.display = "none";
+    hideStrip();
     const last = EXAM.subtests[EXAM.subtests.length - 1];
     const openLast = !S.done[last.id];
     if (openLast){
@@ -649,11 +693,8 @@ window.gradeLocal = function (payload) {
       : `Tutup subtes ${s.name} dan lanjut? Kamu tidak bisa kembali ke subtes ini.`;
     if (confirm(pesan)) endSubtest(false);
   };
-  document.getElementById("btnGrid").onclick = () => {
-    gridOpen = !gridOpen;
-    renderQuestion();
-    if (gridOpen){ const box = document.getElementById("gridBox"); if (box) box.scrollIntoView({block:"start"}); }
-  };
+  document.getElementById("btnGrid").onclick = toggleGrid;
+  document.getElementById("nsOpen").onclick = toggleGrid;
 
   window.addEventListener("beforeunload", e => {
     if (S.started && !S.finished){ e.preventDefault(); e.returnValue = ""; }
