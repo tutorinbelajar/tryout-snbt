@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <meta name="googlebot" content="noindex,nofollow">
-<title>Tryout SNBT Paket 1 - Tutorin</title>
+<title>Tryout SNBT Paket 3 - Tutorin</title>
 <style>
 :root{
   --green:#0b5d3b; --green-dark:#063b27; --green-soft:#eaf7ef; --page:#f7fbf4;
@@ -364,7 +364,7 @@ window.gradeLocal = function (payload) {
         <p class="small">Jawaban tersimpan di perangkat ini selama ujian. Jangan menutup tab sebelum selesai.</p>
         <div class="actions"><button class="btn" id="go">Mulai subtes 1</button></div>
       </div>
-      <p class="small" id="buildLine">Versi halaman: 25 Des 2026, 14.21 WIB</p>`;
+      <p class="small" id="buildLine">Versi halaman: 25 Des 2026, 14.25 WIB</p>`;
     document.getElementById("go").onclick = () => { S.started = true; save(); renderSubtestIntro(); };
   }
 
@@ -543,7 +543,7 @@ window.gradeLocal = function (payload) {
         <div class="notice"><b>Catatan.</b> ${esc((r.irt && r.irt.label) || "")}</div>
         <div class="actions"><button class="btn" id="done">Tutup</button></div>
       </div>
-      <p class="small" id="buildLine">Versi halaman: 25 Des 2026, 14.21 WIB</p>`;
+      <p class="small" id="buildLine">Versi halaman: 25 Des 2026, 14.25 WIB</p>`;
     document.getElementById("done").onclick = () => { try { localStorage.removeItem(KEY); } catch(e){} location.reload(); };
   }
 
